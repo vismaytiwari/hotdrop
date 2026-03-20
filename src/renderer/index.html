@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';">
+  <title>HotDrop</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="shell">
+
+    <!-- ── TITLE BAR ──────────────────────────────────────────────── -->
+    <header class="titlebar">
+      <div class="tb-brand">
+        <span class="tb-name">HotDrop</span>
+        <span class="tb-mode">Local Hotspot Mode</span>
+      </div>
+      <div class="tb-status">
+        <div class="tb-actions">
+          <button class="tb-tool" id="queueButton">Queue</button>
+          <button class="tb-tool" id="historyButton">History</button>
+          <button class="tb-tool" id="logsButton">Logs</button>
+          <button class="tb-tool" id="cacheButton">Storage</button>
+        </div>
+        <span class="statusPill neutral" id="statusPill">Stopped</span>
+        <button class="btn-compact" id="compactToggle" title="Compact view">
+          <svg id="compactIcon" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <!-- collapse arrows -->
+            <path d="M1 5L5 1M5 1H2M5 1V4"/>
+            <path d="M13 9L9 13M9 13H12M9 13V10"/>
+            <path d="M5 13L1 9M1 9V12M1 9H4"/>
+            <path d="M9 1L13 5M13 5V2M13 5H10"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── WORKSPACE ──────────────────────────────────────────────── -->
+    <div class="workspace">
+
+      <!-- SIDEBAR ──────────────────────────────────────────────────── -->
+      <aside class="sidebar">
+
+        <div class="qr-section">
+          <div class="qrFrame" id="qrFrame">
+            <img id="qrImage" alt="QR code">
+            <div class="qrEmpty" id="qrEmpty">Starting…</div>
+          </div>
+          <p class="qr-hint">Scan with Android browser</p>
+        </div>
+
+        <div class="url-strip">
+          <span id="serverUrl" hidden></span>
+          <select id="ipSelect"></select>
+          <button class="btn-copy" id="copyUrlButton">Copy</button>
+        </div>
+
+        <hr class="s-rule">
+
+        <div class="fields">
+          <input id="portInput" type="number" min="1024" max="65535" value="8787" hidden>
+          <label class="field">
+            <span class="field-lbl">Password</span>
+            <input id="passwordInput" type="password" value="hotdrop" autocomplete="new-password">
+          </label>
+          <label class="field">
+            <span class="field-lbl">Max receive</span>
+            <select id="maxUploadSizeSelect">
+              <option value="536870912">512 MB</option>
+              <option value="1073741824">1 GB</option>
+              <option value="2147483648">2 GB</option>
+              <option value="5368709120" selected>5 GB</option>
+              <option value="10737418240">10 GB</option>
+              <option value="26843545600">25 GB</option>
+              <option value="53687091200">50 GB</option>
+              <option value="107374182400">100 GB</option>
+            </select>
+          </label>
+        </div>
+
+        <hr class="s-rule">
+
+        <div class="s-actions">
+          <button id="startStopButton" class="btn-primary-full">Start session</button>
+          <div class="metrics sidebar-metrics">
+            <div class="metric"><span>Progress</span><strong id="progressMetric">0.0%</strong></div>
+            <div class="metric"><span>Speed</span><strong id="speedMetric">0.00 MB/s</strong></div>
+            <div class="metric"><span>Transferred</span><strong id="bytesMetric">0 B / 0 B</strong></div>
+            <div class="metric"><span>ETA</span><strong id="etaMetric">--</strong></div>
+            <div class="metric"><span>Client IP</span><strong id="clientMetric">--</strong></div>
+            <div class="metric"><span>Range</span><strong id="rangeMetric">--</strong></div>
+          </div>
+          <div class="s-actions-bottom">
+            <span class="field-lbl" id="connectedClientIp">--</span>
+            <button class="btn-danger" id="manualStopButton">Stop</button>
+          </div>
+        </div>
+
+      </aside>
+
+      <!-- MAIN ──────────────────────────────────────────────────── -->
+      <main class="main">
+
+        <!-- Row 1 · File operations -->
+        <div class="files-row">
+
+          <section class="card card-send" id="sendCard">
+            <div class="card-hd">
+              <span class="eyebrow">Mac → Android</span>
+              <button class="btn-sm" id="selectFileButton">Add files</button>
+            </div>
+            <div class="dropZone" id="dropZone">
+              <svg class="drop-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v13M12 16l-4-4m4 4 4-4M4 20h16"/>
+              </svg>
+              <div class="drop-copy">
+                <strong id="dropTitle">Drop files</strong>
+                <span id="dropSubtitle">or select from the Mac</span>
+              </div>
+            </div>
+            <div class="file-meta" id="outgoingMeta"></div>
+          </section>
+
+          <section class="card card-recv">
+            <div class="card-hd">
+              <span class="eyebrow">Android → Mac</span>
+              <button class="btn-sm" id="chooseFolderButton" disabled>Fixed</button>
+            </div>
+            <div class="recv-folder" id="receiveFolder">~/Movies/HotDrop</div>
+            <div class="recv-status" id="uploadStatus">Incoming files save here automatically.</div>
+          </section>
+
+        </div>
+
+        <!-- Row 2 · Transfer + Safety side by side -->
+        <div class="lower-row">
+
+          <!-- Live transfer -->
+          <section class="card card-xfer" id="transferCard">
+            <div class="card-hd">
+              <div class="xfer-title-block">
+                <span class="eyebrow">Live Transfer</span>
+                <h2 class="xfer-name" id="transferTitle">Idle</h2>
+              </div>
+              <div class="xfer-hd-right">
+                <span class="directionPill neutral" id="directionPill">No active transfer</span>
+                <button class="btn-sm" id="pauseTransferButton" hidden>Pause</button>
+                <button class="btn-sm" id="cancelTransferButton">Cancel</button>
+              </div>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" id="progressFill"></div>
+            </div>
+            <div class="xfer-stage" id="transferStage">
+              <div class="xfer-stage-icon" id="transferStageIcon">•</div>
+              <div class="xfer-stage-copy">
+                <span class="xfer-stage-label" id="transferStageLabel">No active transfer</span>
+                <strong id="transferStageName">Ready to send or receive</strong>
+                <span id="transferStageMeta">Select a Mac file or upload from Android.</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- hidden safety refs -->
+          <span id="sessionToken" hidden></span>
+          <span id="passwordEnabled" hidden></span>
+          <span id="encryptionState" hidden></span>
+          <span id="idleCountdown" hidden></span>
+
+        </div>
+
+      </main>
+    </div>
+
+    <!-- ── COMPACT PANEL — shown instead of workspace in compact mode ── -->
+    <div class="compact-panel" id="compactPanel">
+
+      <!-- Idle state: big QR + URL -->
+      <div class="cp-idle" id="cpIdle">
+        <div class="cp-qr-frame">
+          <img class="cp-qr-img" id="cpQrImage" alt="QR code" />
+          <div class="cp-qr-empty" id="cpQrEmpty">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+            </svg>
+            <span>Server stopped</span>
+          </div>
+        </div>
+        <p class="cp-scan-hint">Scan with Android browser</p>
+        <div class="cp-url-row">
+          <button class="btn-sm" id="cpCopyBtn">Copy</button>
+        </div>
+      </div>
+
+      <!-- Transfer state: direction + filename + progress + 4 metrics -->
+      <div class="cp-xfer" id="cpXferPanel">
+        <div class="prog-track cp-prog-track">
+          <div class="prog-fill" id="cpFill"></div>
+        </div>
+        <div class="cp-metrics">
+          <div class="cp-metric"><dt>Progress</dt><dd id="cpProgressPct">0.0%</dd></div>
+          <div class="cp-metric"><dt>Speed</dt><dd id="cpSpeed">0.00 MB/s</dd></div>
+          <div class="cp-metric"><dt>ETA</dt><dd id="cpEta">--</dd></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── LOG BAR ──────────────────────────────────────────────── -->
+    <footer class="logbar">
+      <div class="logs" id="logs"></div>
+    </footer>
+
+    <div class="modal hidden" id="modal">
+      <div class="modal-card">
+        <div class="modal-hd">
+          <h2 id="modalTitle">History</h2>
+          <button class="btn-sm" id="modalCloseButton">Close</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-actions" id="modalActions"></div>
+      </div>
+    </div>
+
+  </div>
+  <script src="./renderer.js"></script>
+</body>
+</html>
